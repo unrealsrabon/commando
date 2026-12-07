@@ -287,10 +287,15 @@ type session struct {
 }
 
 func (s *session) close() {
-	if s.cmd.Process != nil {
-		_ = s.cmd.Process.Kill()
-	}
 	_ = s.ptmx.Close()
+	if s.cmd.Process != nil {
+		pid := s.cmd.Process.Pid
+		// Kill the entire PTY process group so background/child jobs (listeners,
+		// HTTP servers, scans) do not outlive the closed tab.
+		if err := syscall.Kill(-pid, syscall.SIGKILL); err != nil {
+			_ = s.cmd.Process.Kill()
+		}
+	}
 }
 
 // appendOutput records PTY output into the rolling buffer, discarding the

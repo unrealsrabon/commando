@@ -9,8 +9,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Tool } from "../types";
 import {
+  applyPresetValues,
   assemble,
   defaultValues,
+  isFieldActive,
   SUBCOMMAND_KEY,
   type FieldValue,
   type FieldValues,
@@ -55,27 +57,47 @@ export function CommandBuilder({
   const { values: session, set: setSession } = useSession();
   const { status } = useConnection();
 
-  const { runInActive } = useTerminals();
+  const { runInActive, runInNewTab } = useTerminals();
   const [values, setValues] = useState<FieldValues>(() => defaultValues(tool));
+  const [unlinked, setUnlinked] = useState<Record<string, boolean>>({});
+  const [useSudo, setUseSudo] = useState(false);
+  const [customCmd, setCustomCmd] = useState<string | null>(null);
   const [copied, copy] = useCopy();
 
   // Reset field values whenever the selected tool changes.
   useEffect(() => {
     setValues(defaultValues(tool));
+    setUnlinked({});
+    setUseSudo(false);
+    setCustomCmd(null);
   }, [tool]);
 
-  const setValue = (id: string, v: FieldValue) => setValues((prev) => ({ ...prev, [id]: v }));
-
-  const applyPreset = (set: Record<string, string | number | boolean>) => {
-    setValues((prev) => ({ ...defaultValues(tool), ...prev, ...set }));
+  const setValue = (id: string, v: FieldValue) => {
+    setCustomCmd(null);
+    setValues((prev) => ({ ...prev, [id]: v }));
   };
 
-  const assembled = useMemo(() => assemble(tool, values, session), [tool, values, session]);
-  const connected = status === "connected";
-  const ready = assembled.missing.length === 0;
+  const toggleUnlink = (id: string) => {
+    setCustomCmd(null);
+    setUnlinked((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
-  const hero = tool.fields.find((f) => f.hero);
-  const rest = tool.fields.filter((f) => !f.hero);
+  const applyPreset = (set: Record<string, string | number | boolean>) => {
+    setCustomCmd(null);
+    setValues((prev) => applyPresetValues(tool, prev, set));
+  };
+
+  const assembled = useMemo(
+    () => assemble(tool, values, session, unlinked),
+    [tool, values, session, unlinked],
+  );
+  const baseCommand = useSudo ? `sudo ${assembled.command}` : assembled.command;
+  const effectiveCommand = customCmd !== null ? customCmd : baseCommand;
+  const connected = status === "connected";
+  const ready = customCmd !== null ? customCmd.trim().length > 0 : assembled.missing.length === 0;
+
+  const hero = tool.fields.find((f) => f.hero && isFieldActive(f, values));
+  const rest = tool.fields.filter((f) => !f.hero && isFieldActive(f, values));
 
   // Group non-hero fields by their optional group label, preserving array order.
   const groups: { name: string | undefined; fields: typeof rest }[] = [];
@@ -90,7 +112,15 @@ export function CommandBuilder({
       onRequestConnect();
       return;
     }
-    runInActive(assembled.command);
+    runInActive(effectiveCommand);
+  };
+
+  const runNew = () => {
+    if (!connected) {
+      onRequestConnect();
+      return;
+    }
+    runInNewTab(effectiveCommand, tool.name);
   };
 
   return (
@@ -143,17 +173,33 @@ export function CommandBuilder({
         {hero && (
           <div className="hero">
             <label>
-              {hero.label}
-              {hero.contextKey && <span className="bound">↔ {hero.contextKey}</span>}
+              <span>{hero.label}</span>
+              {hero.contextKey && (
+                <button
+                  type="button"
+                  className={`bound ${unlinked[hero.id] ? "off" : ""}`}
+                  title={
+                    unlinked[hero.id]
+                      ? "Unlinked from Context bar (click to re-link)"
+                      : "Linked to Context bar (click to unlink)"
+                  }
+                  onClick={() => toggleUnlink(hero.id)}
+                >
+                  {unlinked[hero.id] ? `× ${hero.contextKey}` : `↔ ${hero.contextKey}`}
+                </button>
+              )}
             </label>
             <input
-              value={boundValue(values[hero.id], hero.contextKey ? session[hero.contextKey] : undefined)}
+              value={boundValue(
+                values[hero.id],
+                hero.contextKey && !unlinked[hero.id] ? session[hero.contextKey] : undefined,
+              )}
               placeholder={hero.placeholder}
               spellCheck={false}
               autoComplete="off"
               onChange={(e) => {
                 setValue(hero.id, e.target.value);
-                if (hero.contextKey) setSession(hero.contextKey, e.target.value);
+                if (hero.contextKey && !unlinked[hero.id]) setSession(hero.contextKey, e.target.value);
               }}
             />
             {hero.help && <div className="field-help" style={{ marginTop: 8 }}>{hero.help}</div>}
@@ -170,6 +216,8 @@ export function CommandBuilder({
                 field={field}
                 value={values[field.id]}
                 onChange={(v) => setValue(field.id, v)}
+                unlinked={unlinked[field.id]}
+                onToggleUnlink={field.contextKey ? () => toggleUnlink(field.id) : undefined}
               />
             ))}
           </div>
@@ -177,16 +225,59 @@ export function CommandBuilder({
       </div>
 
       <div className="dock">
-        <div className="dock-cmd">{renderPreview(assembled.command)}</div>
+        <div className="dock-bar">
+          <button
+            type="button"
+            className={`dock-toggle ${useSudo ? "on" : ""}`}
+            onClick={() => {
+              setCustomCmd(null);
+              setUseSudo((s) => !s);
+            }}
+            title="Prepend sudo"
+          >
+            sudo
+          </button>
+          <button
+            type="button"
+            className={`dock-toggle ${customCmd !== null ? "on" : ""}`}
+            onClick={() => setCustomCmd((c) => (c === null ? baseCommand : null))}
+            title={customCmd !== null ? "Return to auto-built command" : "Edit command manually"}
+          >
+            {customCmd !== null ? "Reset" : "Edit"}
+          </button>
+        </div>
+        {customCmd !== null ? (
+          <textarea
+            className="dock-cmd dock-cmd-edit"
+            rows={2}
+            spellCheck={false}
+            value={customCmd}
+            onChange={(e) => setCustomCmd(e.target.value)}
+          />
+        ) : (
+          <div className="dock-cmd">{renderPreview(baseCommand)}</div>
+        )}
         <div className="dock-actions">
-          <button className="btn" onClick={() => copy(assembled.command)}>
+          <button className="btn" onClick={() => copy(effectiveCommand)}>
             {copied ? "Copied" : "Copy"}
           </button>
+          {connected && (
+            <button
+              className="btn"
+              onClick={runNew}
+              disabled={!ready}
+              title="Run in a fresh terminal tab"
+            >
+              New tab
+            </button>
+          )}
           <button className="btn primary" onClick={run} disabled={connected && !ready}>
             {connected ? "Run" : "Connect to run"}
           </button>
         </div>
-        {!ready && <div className="dock-note">Fill in: {assembled.missing.join(", ")}</div>}
+        {!ready && customCmd === null && (
+          <div className="dock-note">Fill in: {assembled.missing.join(", ")}</div>
+        )}
       </div>
     </div>
   );

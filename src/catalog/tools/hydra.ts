@@ -7,8 +7,18 @@ const hydra: Tool = {
   category: "Passwords",
   summary: "Online brute-force login cracker for many network services.",
   docsUrl: "https://github.com/vanhauser-thc/thc-hydra",
-  install: "sudo apt install hydra",
   fields: [
+    {
+      id: "userMode",
+      label: "Username source",
+      kind: "select",
+      group: "Credentials",
+      defaultOption: "single",
+      options: [
+        { id: "single", label: "Single (-l)", tokens: [] },
+        { id: "list", label: "User list (-L)", tokens: [] },
+      ],
+    },
     {
       id: "user",
       label: "Username (-l)",
@@ -16,6 +26,7 @@ const hydra: Tool = {
       group: "Credentials",
       contextKey: "USER",
       valueFlag: "-l",
+      when: { userMode: "single" },
       placeholder: "admin",
     },
     {
@@ -24,7 +35,19 @@ const hydra: Tool = {
       kind: "text",
       group: "Credentials",
       valueFlag: "-L",
+      when: { userMode: "list" },
       placeholder: "users.txt",
+    },
+    {
+      id: "passMode",
+      label: "Password source",
+      kind: "select",
+      group: "Credentials",
+      defaultOption: "list",
+      options: [
+        { id: "single", label: "Single (-p)", tokens: [] },
+        { id: "list", label: "Password list (-P)", tokens: [] },
+      ],
     },
     {
       id: "password",
@@ -33,6 +56,7 @@ const hydra: Tool = {
       group: "Credentials",
       contextKey: "PASS",
       valueFlag: "-p",
+      when: { passMode: "single" },
       placeholder: "password123",
     },
     {
@@ -42,6 +66,7 @@ const hydra: Tool = {
       group: "Credentials",
       contextKey: "WORDLIST",
       valueFlag: "-P",
+      when: { passMode: "list" },
       placeholder: "/usr/share/wordlists/rockyou.txt",
     },
     {
@@ -109,9 +134,15 @@ const hydra: Tool = {
       label: "Form string (login forms)",
       kind: "text",
       positional: true,
+      required: true,
+      when: { service: ["http-get-form", "http-post-form"] },
       placeholder: "/login:user=^USER^&pass=^PASS^:F=incorrect",
-      help: "Only for http-get-form / http-post-form. Format is path:body:F=failure-text. ^USER^ and ^PASS^ are substituted from your username/password lists.",
+      help: "Format is path:body:F=failure-text. ^USER^ and ^PASS^ are substituted from your username/password lists.",
     },
+  ],
+  requiredAny: [
+    ["user", "userList"],
+    ["password", "passList"],
   ],
 };
 

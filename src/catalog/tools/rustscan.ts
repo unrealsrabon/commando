@@ -1,0 +1,85 @@
+import type { Tool } from "../../types";
+
+const rustscan: Tool = {
+  id: "rustscan",
+  name: "RustScan",
+  binary: "rustscan",
+  category: "Reconnaissance",
+  summary: "Ultra-fast all-port scanner that pipes open ports directly into Nmap.",
+  docsUrl: "https://github.com/RustScan/RustScan",
+  fields: [
+    {
+      id: "target",
+      label: "Target (-a)",
+      kind: "text",
+      hero: true,
+      contextKey: "RHOST",
+      valueFlag: "-a",
+      required: true,
+      placeholder: "10.10.10.5",
+    },
+    {
+      id: "ports",
+      label: "Ports (-p)",
+      kind: "text",
+      group: "Scan",
+      valueFlag: "-p",
+      placeholder: "22,80,443",
+      help: "Leave empty to scan all 65535 ports.",
+    },
+    {
+      id: "batchSize",
+      label: "Batch size (-b)",
+      kind: "number",
+      group: "Performance",
+      valueFlag: "-b",
+      placeholder: "1500",
+    },
+    {
+      id: "ulimit",
+      label: "Ulimit (--ulimit)",
+      kind: "number",
+      group: "Performance",
+      valueFlag: "--ulimit",
+      placeholder: "5000",
+    },
+    {
+      id: "timeout",
+      label: "Timeout ms (-t)",
+      kind: "number",
+      group: "Performance",
+      valueFlag: "-t",
+      placeholder: "1500",
+    },
+    {
+      id: "greppable",
+      label: "Greppable only (-g)",
+      kind: "toggle",
+      group: "Output",
+      onTokens: ["-g"],
+      help: "Print open ports only without invoking Nmap.",
+    },
+    {
+      id: "nmapArgs",
+      label: "Nmap handoff (--)",
+      kind: "select",
+      group: "Nmap",
+      positional: true,
+      clearable: true,
+      defaultOption: "scsv",
+      when: { greppable: false },
+      options: [
+        { id: "scsv", label: "-sC -sV", tokens: ["--", "-sC", "-sV"], explain: "Default scripts and version detection on discovered ports." },
+        { id: "sv", label: "-sV", tokens: ["--", "-sV"] },
+        { id: "aggr", label: "-A", tokens: ["--", "-A"] },
+      ],
+    },
+  ],
+  presets: [
+    { id: "fast", label: "Fast + Nmap", set: { ulimit: "5000", nmapArgs: "scsv", greppable: false } },
+    { id: "ports", label: "Ports only (-g)", set: { greppable: true, ulimit: "5000" } },
+    { id: "gentle", label: "Gentle", set: { batchSize: "500", timeout: "2500", nmapArgs: "scsv", greppable: false } },
+  ],
+};
+
+export default rustscan;

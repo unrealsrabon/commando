@@ -7,7 +7,6 @@ const amass: Tool = {
   category: "Reconnaissance",
   summary: "In-depth subdomain enumeration and attack-surface mapping.",
   docsUrl: "https://github.com/owasp-amass/amass",
-  install: "sudo apt install amass",
   subcommand: {
     label: "Mode",
     defaultOption: "enum",
@@ -28,20 +27,13 @@ const amass: Tool = {
       placeholder: "target.tld",
     },
     {
-      id: "passive",
-      label: "Passive (-passive)",
-      kind: "toggle",
-      group: "Mode",
-      onTokens: ["-passive"],
-      help: "No direct contact with the target's hosts.",
-    },
-    {
       id: "active",
       label: "Active (-active)",
       kind: "toggle",
       group: "Mode",
       onTokens: ["-active"],
-      help: "Includes zone transfers and certificate grabbing.",
+      when: { __subcommand: "enum" },
+      help: "Includes zone transfers and certificate grabbing. (Passive is default in Amass v4.)",
     },
     {
       id: "brute",
@@ -49,6 +41,7 @@ const amass: Tool = {
       kind: "toggle",
       group: "Mode",
       onTokens: ["-brute"],
+      when: { __subcommand: "enum" },
     },
     {
       id: "wordlist",
@@ -57,6 +50,7 @@ const amass: Tool = {
       group: "Mode",
       contextKey: "WORDLIST",
       valueFlag: "-w",
+      when: { __subcommand: "enum" },
       placeholder: "/usr/share/seclists/Discovery/DNS/subdomains-top1million-5000.txt",
     },
     {
@@ -76,7 +70,7 @@ const amass: Tool = {
     },
   ],
   presets: [
-    { id: "passive", label: "Passive", set: { __subcommand: "enum", passive: true } },
+    { id: "passive", label: "Passive", description: "Default passive enumeration.", set: { __subcommand: "enum", active: false, brute: false } },
     { id: "active", label: "Active + brute", set: { __subcommand: "enum", active: true, brute: true } },
   ],
 };

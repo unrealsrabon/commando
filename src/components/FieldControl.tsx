@@ -17,9 +17,11 @@ interface Props {
   field: Field;
   value: FieldValue | undefined;
   onChange: (value: FieldValue) => void;
+  unlinked?: boolean;
+  onToggleUnlink?: () => void;
 }
 
-export function FieldControl({ field, value, onChange }: Props) {
+export function FieldControl({ field, value, onChange, unlinked, onToggleUnlink }: Props) {
   const { values: session, set: setSession } = useSession();
   const [showExplain, setShowExplain] = useState(false);
 
@@ -82,25 +84,42 @@ export function FieldControl({ field, value, onChange }: Props) {
   // Wordlist fields get the Browse assist (defaults + saved folders), while
   // still behaving as a plain text box for typing/pasting a path.
   if (field.kind === "text" && field.contextKey === "WORDLIST") {
-    return <WordlistPicker field={field} value={value} onChange={onChange} />;
+    return (
+      <WordlistPicker
+        field={field}
+        value={value}
+        onChange={onChange}
+        unlinked={unlinked}
+        onToggleUnlink={onToggleUnlink}
+      />
+    );
   }
 
   // text / number
-  const bound = field.contextKey ? session[field.contextKey] ?? "" : undefined;
+  const bound = field.contextKey && !unlinked ? session[field.contextKey] ?? "" : undefined;
 
   const shown = value !== undefined && value !== "" ? String(value) : bound ?? "";
 
   const handle = (raw: string) => {
     onChange(raw);
-    // Two-way: typing into a bound field updates the shared session variable.
-    if (field.contextKey) setSession(field.contextKey, raw);
+    // Two-way: typing into a bound field updates the shared session variable unless unlinked.
+    if (field.contextKey && !unlinked) setSession(field.contextKey, raw);
   };
 
   return (
     <div className="field">
       <div className="field-row">
         <span className="field-label">{field.label}</span>
-        {field.contextKey && <span className="bound">↔ {field.contextKey}</span>}
+        {field.contextKey && (
+          <button
+            type="button"
+            className={`bound ${unlinked ? "off" : ""}`}
+            title={unlinked ? "Unlinked from Context bar (click to re-link)" : "Linked to Context bar (click to unlink)"}
+            onClick={onToggleUnlink}
+          >
+            {unlinked ? `× ${field.contextKey}` : `↔ ${field.contextKey}`}
+          </button>
+        )}
       </div>
       <input
         type={field.kind === "number" ? "number" : "text"}

@@ -7,7 +7,6 @@ const john: Tool = {
   category: "Passwords",
   summary: "Versatile offline password cracker with autodetection.",
   docsUrl: "https://www.openwall.com/john/doc/",
-  install: "sudo apt install john",
   fields: [
     {
       id: "hashFile",
@@ -25,6 +24,7 @@ const john: Tool = {
       contextKey: "WORDLIST",
       valueFlag: "--wordlist",
       assign: "equals",
+      when: { show: false, incremental: false },
       placeholder: "/usr/share/wordlists/rockyou.txt",
     },
     {
@@ -33,6 +33,7 @@ const john: Tool = {
       kind: "toggle",
       group: "Attack",
       onTokens: ["--rules"],
+      when: { show: false, incremental: false },
       help: "Apply mangling rules to the wordlist.",
     },
     {
@@ -56,6 +57,7 @@ const john: Tool = {
       kind: "toggle",
       group: "Attack",
       onTokens: ["--incremental"],
+      when: { show: false },
       help: "Brute-force mode. Slow but exhaustive.",
     },
     {

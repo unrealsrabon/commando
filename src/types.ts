@@ -46,6 +46,15 @@ export interface OptionDef {
 export type FieldKind = "toggle" | "select" | "text" | "number";
 
 /**
+ * Conditional visibility/assembly rule: field is active only when every
+ * referenced field ID matches the expected value (or one of the listed values).
+ */
+export type WhenCondition = Record<
+  string,
+  string | number | boolean | (string | number | boolean)[]
+>;
+
+/**
  * A single control in a tool panel. Its declaration encodes exactly how it maps
  * into command tokens, which is what lets one engine assemble very different tools.
  */
@@ -58,6 +67,8 @@ export interface Field {
   group?: string;
   /** Render this field as the pinned hero control at the very top of the panel. */
   hero?: boolean;
+  /** Only render and assemble this field when the condition holds. */
+  when?: WhenCondition;
 
   // --- toggle ---
   /** Tokens added when a toggle is on (e.g. ["-sV"] or ["-sC","-sV"]). */
@@ -118,9 +129,9 @@ export interface Tool {
   /** Optional leading subcommand (e.g. gobuster dir / amass enum). */
   subcommand?: SubcommandSpec;
   fields: Field[];
+  /** Groups of field IDs where at least one active field must be non-empty. */
+  requiredAny?: string[][];
   presets?: Preset[];
-  /** Optional install hint shown when the binary may be missing. */
-  install?: string;
 }
 
 // --- Workstation (payloads / privesc / cheat-sheets) ---

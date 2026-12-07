@@ -35,15 +35,57 @@ function slug(label: string): string {
 }
 
 /** Resolve the effective raw value of a text/number field before templating. */
-function rawValue(field: Field, values: FieldValues, session: SessionValues): string {
+function rawValue(
+  field: Field,
+  values: FieldValues,
+  session: SessionValues,
+  unlinked?: Record<string, boolean>,
+): string {
   const own = values[field.id];
   if (own !== undefined && String(own) !== "") return String(own);
-  if (field.contextKey) {
+  if (field.contextKey && !unlinked?.[field.id]) {
     const fromSession = session[field.contextKey];
     if (fromSession !== undefined && fromSession !== "") return fromSession;
   }
   if (field.defaultValue !== undefined) return field.defaultValue;
   return "";
+}
+
+/** Whether a field is active under the current values (evaluating `field.when`). */
+export function isFieldActive(field: Field, values: FieldValues): boolean {
+  if (!field.when) return true;
+  for (const [depId, expected] of Object.entries(field.when)) {
+    const actual = values[depId];
+    if (Array.isArray(expected)) {
+      const normalized = actual === undefined ? false : actual;
+      if (!expected.includes(normalized) && !expected.includes(actual as string)) return false;
+    } else if (typeof expected === "boolean") {
+      if (Boolean(actual) !== expected) return false;
+    } else {
+      if (actual !== expected) return false;
+    }
+  }
+  return true;
+}
+
+/** Apply a preset cleanly: reset options/flags to defaults, keep target/bound text inputs. */
+export function applyPresetValues(
+  tool: Tool,
+  prev: FieldValues,
+  set: Record<string, string | number | boolean>,
+): FieldValues {
+  const next = defaultValues(tool);
+  for (const field of tool.fields) {
+    if (
+      (field.kind === "text" || field.kind === "number") &&
+      (field.hero || field.contextKey) &&
+      prev[field.id] !== undefined &&
+      prev[field.id] !== ""
+    ) {
+      next[field.id] = prev[field.id];
+    }
+  }
+  return { ...next, ...set };
 }
 
 function emitValueTokens(field: Field, resolved: string): string[] {
@@ -69,30 +111,40 @@ export function assemble(
   tool: Tool,
   values: FieldValues,
   session: SessionValues,
+  unlinked?: Record<string, boolean>,
 ): Assembled {
   const pre: string[] = [];
   const post: string[] = [];
   const missing: string[] = [];
+  const nonEmpty = new Set<string>();
 
   for (const field of tool.fields) {
+    if (!isFieldActive(field, values)) continue;
+
     switch (field.kind) {
       case "toggle": {
         const on = values[field.id];
         const isOn = on === undefined ? Boolean(field.defaultOn) : Boolean(on);
-        if (isOn && field.onTokens) pre.push(...field.onTokens);
+        if (isOn && field.onTokens) {
+          pre.push(...field.onTokens);
+          nonEmpty.add(field.id);
+        }
         break;
       }
       case "select": {
         const chosen = (values[field.id] as string) ?? field.defaultOption ?? "";
         if (!chosen) break;
         const option = field.options?.find((o) => o.id === chosen);
-        if (option) (field.positional ? post : pre).push(...option.tokens);
+        if (option) {
+          (field.positional ? post : pre).push(...option.tokens);
+          nonEmpty.add(field.id);
+        }
         break;
       }
 
       case "text":
       case "number": {
-        const raw = rawValue(field, values, session);
+        const raw = rawValue(field, values, session, unlinked);
         const bucket = field.positional ? post : pre;
         if (raw === "") {
           if (field.required) {
@@ -102,11 +154,23 @@ export function assemble(
           }
           break;
         }
+        nonEmpty.add(field.id);
         const resolved = field.template
           ? resolveTemplate(field.template, raw, session)
           : raw;
         bucket.push(...emitValueTokens(field, resolved));
         break;
+      }
+    }
+  }
+
+  if (tool.requiredAny) {
+    for (const group of tool.requiredAny) {
+      const activeFields = group
+        .map((id) => tool.fields.find((f) => f.id === id))
+        .filter((f): f is Field => f !== undefined && isFieldActive(f, values));
+      if (activeFields.length > 0 && !activeFields.some((f) => nonEmpty.has(f.id))) {
+        missing.push(activeFields.map((f) => f.label).join(" or "));
       }
     }
   }

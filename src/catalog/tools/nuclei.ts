@@ -7,8 +7,18 @@ const nuclei: Tool = {
   category: "Web",
   summary: "Template-based vulnerability scanner for known issues and misconfigurations.",
   docsUrl: "https://github.com/projectdiscovery/nuclei",
-  install: "go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest",
   fields: [
+    {
+      id: "targetMode",
+      label: "Target source",
+      kind: "select",
+      group: "Targets",
+      defaultOption: "single",
+      options: [
+        { id: "single", label: "Single URL (-u)", tokens: [] },
+        { id: "list", label: "Targets file (-l)", tokens: [] },
+      ],
+    },
     {
       id: "url",
       label: "Target URL",
@@ -17,16 +27,19 @@ const nuclei: Tool = {
       contextKey: "URL",
       valueFlag: "-u",
       required: true,
+      when: { targetMode: "single" },
       placeholder: "https://target/",
     },
     {
       id: "listFile",
       label: "Targets file (-l)",
       kind: "text",
-      group: "Targets",
+      hero: true,
       valueFlag: "-l",
+      required: true,
+      when: { targetMode: "list" },
       placeholder: "hosts.txt",
-      help: "Scan many targets from a file instead of one URL.",
+      help: "Scan many targets from a file.",
     },
     {
       id: "severity",

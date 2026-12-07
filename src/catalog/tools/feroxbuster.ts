@@ -1,0 +1,93 @@
+import type { Tool } from "../../types";
+
+const feroxbuster: Tool = {
+  id: "feroxbuster",
+  name: "Feroxbuster",
+  binary: "feroxbuster",
+  category: "Web",
+  summary: "Fast, recursive content discovery tool written in Rust.",
+  docsUrl: "https://epi052.github.io/feroxbuster-docs/",
+  fields: [
+    {
+      id: "url",
+      label: "URL (-u)",
+      kind: "text",
+      hero: true,
+      contextKey: "RHOST",
+      valueFlag: "-u",
+      template: "http://{value}",
+      required: true,
+      placeholder: "10.10.10.5",
+      help: "Supports full https://... URLs or host/IP.",
+    },
+    {
+      id: "wordlist",
+      label: "Wordlist (-w)",
+      kind: "text",
+      contextKey: "WORDLIST",
+      valueFlag: "-w",
+      placeholder: "/usr/share/wordlists/dirb/common.txt",
+      help: "Optional — Feroxbuster uses a built-in default if omitted.",
+    },
+    {
+      id: "extensions",
+      label: "Extensions (-x)",
+      kind: "text",
+      group: "Discovery",
+      valueFlag: "-x",
+      placeholder: "php,html,txt",
+    },
+    {
+      id: "depth",
+      label: "Recursion depth (-d)",
+      kind: "number",
+      group: "Discovery",
+      valueFlag: "-d",
+      placeholder: "4",
+    },
+    {
+      id: "noRecursion",
+      label: "No recursion (-n)",
+      kind: "toggle",
+      group: "Discovery",
+      onTokens: ["-n"],
+    },
+    {
+      id: "filterCodes",
+      label: "Exclude status (-C)",
+      kind: "text",
+      group: "Filters",
+      valueFlag: "-C",
+      placeholder: "404,403",
+    },
+    {
+      id: "threads",
+      label: "Threads (-t)",
+      kind: "number",
+      group: "Performance",
+      valueFlag: "-t",
+      placeholder: "50",
+    },
+    {
+      id: "insecure",
+      label: "Skip TLS verify (-k)",
+      kind: "toggle",
+      group: "Behaviour",
+      onTokens: ["-k"],
+    },
+    {
+      id: "silent",
+      label: "Silent (-s)",
+      kind: "toggle",
+      group: "Output",
+      onTokens: ["-s"],
+    },
+  ],
+  presets: [
+    { id: "default", label: "Recursive", set: { threads: "50", noRecursion: false } },
+    { id: "ext", label: "Files + extensions", set: { extensions: "php,html,txt", threads: "50" } },
+    { id: "flat", label: "No recursion", set: { noRecursion: true, threads: "50" } },
+  ],
+};
+
+export default feroxbuster;

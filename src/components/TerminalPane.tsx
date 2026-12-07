@@ -12,8 +12,9 @@ import { TerminalView } from "./TerminalView";
 
 export function TerminalPane({ onConnect }: { onConnect: () => void }) {
   const { status } = useConnection();
-  const { tabs, activeId, create, close, setActive, rename } = useTerminals();
+  const { tabs, activeId, create, close, restart, setActive, rename } = useTerminals();
   const connected = status === "connected";
+  const activeTab = tabs.find((t) => t.id === activeId);
 
   // Which tab (if any) is being renamed inline, and its working draft.
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function TerminalPane({ onConnect }: { onConnect: () => void }) {
         {tabs.map((tab) => (
           <div
             key={tab.id}
-            className={`term-tab ${tab.id === activeId ? "active" : ""}`}
+            className={`term-tab ${tab.id === activeId ? "active" : ""} ${tab.exited ? "exited" : ""}`}
             onClick={() => setActive(tab.id)}
           >
             {editingId === tab.id ? (
@@ -99,6 +100,15 @@ export function TerminalPane({ onConnect }: { onConnect: () => void }) {
         {tabs.map((tab) => (
           <TerminalView key={tab.id} sessionId={tab.id} active={tab.id === activeId} />
         ))}
+
+        {connected && activeTab?.exited && (
+          <div className="term-exited-bar">
+            <span>Shell exited</span>
+            <button className="chip run" onClick={() => restart(activeTab.id)}>
+              Restart shell
+            </button>
+          </div>
+        )}
 
         {tabs.length === 0 && (
           <div className="term-empty">

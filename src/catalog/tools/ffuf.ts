@@ -7,7 +7,6 @@ const ffuf: Tool = {
   category: "Web",
   summary: "Fast web fuzzer for directories, files, parameters and vhosts.",
   docsUrl: "https://github.com/ffuf/ffuf",
-  install: "sudo apt install ffuf",
   fields: [
     {
       id: "url",
@@ -19,7 +18,7 @@ const ffuf: Tool = {
       template: "http://{value}/FUZZ",
       required: true,
       placeholder: "10.10.10.5",
-      help: "FUZZ marks where words are injected. Bound to RHOST.",
+      help: "FUZZ marks where words are injected. Supports full https://... URLs or host/IP.",
     },
     {
       id: "wordlist",

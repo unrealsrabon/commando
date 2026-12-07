@@ -6,7 +6,7 @@
  * the rest live in a drawer to keep the bar calm.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SESSION_VARS } from "../config";
 import { useSession } from "../state/session";
 import { useConnection } from "../state/connection";
@@ -22,6 +22,22 @@ export function ContextBar({ onConnect }: { onConnect: () => void }) {
   const { values, set, reset } = useSession();
   const { status, disconnect } = useConnection();
   const [open, setOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (!confirmReset) return;
+    const t = window.setTimeout(() => setConfirmReset(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [confirmReset]);
+
+  const handleReset = () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    setConfirmReset(false);
+    reset();
+  };
 
   const primary = SESSION_VARS.filter((v) => v.primary);
   const extra = SESSION_VARS.filter((v) => !v.primary);
@@ -52,8 +68,12 @@ export function ContextBar({ onConnect }: { onConnect: () => void }) {
         <button className="ctx-more" onClick={() => setOpen((o) => !o)}>
           {open ? "Less" : "More"}
         </button>
-        <button className="ctx-reset" title="Clear all session variables" onClick={reset}>
-          Reset
+        <button
+          className={`ctx-reset ${confirmReset ? "confirm" : ""}`}
+          title="Clear all session variables"
+          onClick={handleReset}
+        >
+          {confirmReset ? "Confirm?" : "Reset"}
         </button>
       </div>
 

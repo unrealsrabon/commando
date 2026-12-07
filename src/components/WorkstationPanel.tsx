@@ -40,12 +40,14 @@ function CommandCard({
   // Undefined defaults to runnable; only an explicit false hides Run (web shells,
   // reverse/bind shell bodies, placeholder templates that run elsewhere).
   const canRun = runnable !== false;
+  const ready = missing.length === 0;
 
   const run = () => {
     if (!connected) {
       onRequestConnect();
       return;
     }
+    if (!ready) return;
     if (runInNewTab) openTab(resolved, label);
     else runInActive(resolved);
   };
@@ -59,7 +61,7 @@ function CommandCard({
             {copied ? "Copied" : "Copy"}
           </button>
           {canRun && (
-            <button className="chip run" onClick={run}>
+            <button className="chip run" onClick={run} disabled={connected && !ready}>
               {connected ? (runInNewTab ? "Run in new tab" : "Run") : "Connect"}
             </button>
           )}

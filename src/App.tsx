@@ -78,7 +78,7 @@ function Workbench() {
           <Panel defaultSize={33} minSize={24} maxSize={46}>
             <div className="pane right">
               {tool && <CommandBuilder tool={tool} onRequestConnect={openConnect} />}
-              {wsItem && <WorkstationPanel item={wsItem} onRequestConnect={openConnect} />}
+              {wsItem && <WorkstationPanel key={wsItem.id} item={wsItem} onRequestConnect={openConnect} />}
             </div>
           </Panel>
         </PanelGroup>

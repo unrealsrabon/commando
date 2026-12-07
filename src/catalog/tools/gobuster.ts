@@ -7,7 +7,6 @@ const gobuster: Tool = {
   category: "Web",
   summary: "Directory, file and virtual-host brute forcing.",
   docsUrl: "https://github.com/OJ/gobuster",
-  install: "sudo apt install gobuster",
   subcommand: {
     label: "Mode",
     defaultOption: "dir",
@@ -20,15 +19,28 @@ const gobuster: Tool = {
   fields: [
     {
       id: "url",
-      label: "URL / Domain",
+      label: "URL",
       kind: "text",
       hero: true,
       contextKey: "RHOST",
       valueFlag: "-u",
       template: "http://{value}",
       required: true,
+      when: { __subcommand: ["dir", "vhost"] },
       placeholder: "10.10.10.5",
-      help: "For dns mode switch the flag to -d in the preview by editing, or use a domain.",
+      help: "Target URL or host. Supports full https://... URLs or host/IP.",
+    },
+    {
+      id: "domain",
+      label: "Domain (-d)",
+      kind: "text",
+      hero: true,
+      contextKey: "DOMAIN",
+      valueFlag: "-d",
+      required: true,
+      when: { __subcommand: "dns" },
+      placeholder: "target.tld",
+      help: "Target domain for DNS subdomain brute-forcing.",
     },
     {
       id: "wordlist",
@@ -45,6 +57,7 @@ const gobuster: Tool = {
       kind: "text",
       group: "Discovery",
       valueFlag: "-x",
+      when: { __subcommand: "dir" },
       placeholder: "php,html,txt",
     },
     {
@@ -53,6 +66,7 @@ const gobuster: Tool = {
       kind: "text",
       group: "Filters",
       valueFlag: "-b",
+      when: { __subcommand: "dir" },
       placeholder: "404",
     },
     {
@@ -69,6 +83,7 @@ const gobuster: Tool = {
       kind: "toggle",
       group: "Output",
       onTokens: ["-e"],
+      when: { __subcommand: "dir" },
     },
     {
       id: "noTls",
@@ -76,6 +91,7 @@ const gobuster: Tool = {
       kind: "toggle",
       group: "Behaviour",
       onTokens: ["-k"],
+      when: { __subcommand: ["dir", "vhost"] },
     },
     {
       id: "followRedirect",
@@ -83,6 +99,7 @@ const gobuster: Tool = {
       kind: "toggle",
       group: "Behaviour",
       onTokens: ["-r"],
+      when: { __subcommand: ["dir", "vhost"] },
     },
   ],
   presets: [

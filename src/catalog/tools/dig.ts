@@ -1,0 +1,86 @@
+import type { Tool } from "../../types";
+
+const dig: Tool = {
+  id: "dig",
+  name: "dig",
+  binary: "dig",
+  category: "Reconnaissance",
+  summary: "DNS lookup and zone-transfer utility for discovering subdomains and records.",
+  docsUrl: "https://bind9.readthedocs.io/en/latest/manpages.html#dig-dns-lookup-utility",
+  fields: [
+    {
+      id: "mode",
+      label: "Lookup mode",
+      kind: "select",
+      group: "Query",
+      defaultOption: "forward",
+      options: [
+        { id: "forward", label: "Domain record", tokens: [] },
+        { id: "reverse", label: "Reverse PTR (-x)", tokens: [] },
+      ],
+    },
+    {
+      id: "domain",
+      label: "Domain",
+      kind: "text",
+      hero: true,
+      contextKey: "DOMAIN",
+      positional: true,
+      required: true,
+      when: { mode: "forward" },
+      placeholder: "target.tld",
+    },
+    {
+      id: "reverseIp",
+      label: "IP address (-x)",
+      kind: "text",
+      hero: true,
+      contextKey: "RHOST",
+      valueFlag: "-x",
+      required: true,
+      when: { mode: "reverse" },
+      placeholder: "10.10.10.5",
+    },
+    {
+      id: "server",
+      label: "DNS server (@)",
+      kind: "text",
+      group: "Query",
+      contextKey: "RHOST",
+      template: "@{value}",
+      placeholder: "10.10.10.5",
+      help: "Query a specific nameserver (e.g. target box DNS).",
+    },
+    {
+      id: "recordType",
+      label: "Record type",
+      kind: "select",
+      group: "Query",
+      positional: true,
+      clearable: true,
+      when: { mode: "forward" },
+      options: [
+        { id: "axfr", label: "AXFR (zone transfer)", tokens: ["AXFR"], explain: "Attempt a full DNS zone transfer." },
+        { id: "any", label: "ANY", tokens: ["ANY"] },
+        { id: "a", label: "A", tokens: ["A"] },
+        { id: "txt", label: "TXT", tokens: ["TXT"] },
+        { id: "mx", label: "MX", tokens: ["MX"] },
+        { id: "ns", label: "NS", tokens: ["NS"] },
+      ],
+    },
+    {
+      id: "short",
+      label: "Short output (+short)",
+      kind: "toggle",
+      group: "Output",
+      onTokens: ["+short"],
+    },
+  ],
+  presets: [
+    { id: "axfr", label: "Zone transfer (AXFR)", set: { mode: "forward", recordType: "axfr" } },
+    { id: "any", label: "All records (ANY)", set: { mode: "forward", recordType: "any" } },
+    { id: "ptr", label: "Reverse lookup", set: { mode: "reverse", short: true } },
+  ],
+};
+
+export default dig;

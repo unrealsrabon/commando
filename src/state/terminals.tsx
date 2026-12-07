@@ -27,6 +27,7 @@ import { useConnection } from "./connection";
 export interface TermTab {
   id: string;
   title: string;
+  exited?: boolean;
 }
 
 /** Read the saved tab list, tolerating any malformed/legacy data. */
@@ -50,6 +51,7 @@ interface TerminalsStore {
   activeId: string | null;
   create: (title?: string) => string;
   close: (id: string) => void;
+  restart: (id: string) => void;
   setActive: (id: string) => void;
   rename: (id: string, title: string) => void;
   /** Run a command in the active tab (creating one if none exists). */
@@ -109,6 +111,14 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
     [client],
   );
 
+  const restart = useCallback(
+    (id: string) => {
+      client.open(id);
+      setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, exited: false } : t)));
+    },
+    [client],
+  );
+
   const setActive = useCallback((id: string) => setActiveId(id), []);
 
   const rename = useCallback((id: string, title: string) => {
@@ -120,8 +130,14 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
       const id = activeRef.current;
       if (!id) {
         const newId = create("shell 1");
-        // Give the PTY a beat to spawn before feeding it a line.
-        window.setTimeout(() => client.run(newId, command), 160);
+        client.runWhenReady(newId, command);
+        return;
+      }
+      const tab = tabsRef.current.find((t) => t.id === id);
+      if (tab?.exited) {
+        client.open(id);
+        setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, exited: false } : t)));
+        client.runWhenReady(id, command);
         return;
       }
       client.run(id, command);
@@ -132,7 +148,7 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
   const runInNewTab = useCallback(
     (command: string, title: string) => {
       const id = create(title);
-      window.setTimeout(() => client.run(id, command), 160);
+      client.runWhenReady(id, command);
     },
     [client, create],
   );
@@ -162,7 +178,9 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
       const current = tabsRef.current;
       const known = new Set(current.map((t) => t.id));
 
-      const survivors = current.filter((t) => alive.has(t.id));
+      const survivors = current
+        .filter((t) => alive.has(t.id))
+        .map((t) => (t.exited ? { ...t, exited: false } : t));
       const orphans = aliveIds
         .filter((id) => !known.has(id))
         .map((id, i) => ({ id, title: `recovered ${i + 1}` }));
@@ -184,9 +202,16 @@ export function TerminalsProvider({ children }: { children: ReactNode }) {
     });
   }, [client]);
 
+  // Mark tabs whose shell exited so users know it's stopped and can restart or close it.
+  useEffect(() => {
+    return client.onExit((sessionId) => {
+      setTabs((prev) => prev.map((t) => (t.id === sessionId ? { ...t, exited: true } : t)));
+    });
+  }, [client]);
+
   const store = useMemo<TerminalsStore>(
-    () => ({ tabs, activeId, create, close, setActive, rename, runInActive, runInNewTab }),
-    [tabs, activeId, create, close, setActive, rename, runInActive, runInNewTab],
+    () => ({ tabs, activeId, create, close, restart, setActive, rename, runInActive, runInNewTab }),
+    [tabs, activeId, create, close, restart, setActive, rename, runInActive, runInNewTab],
   );
 
 

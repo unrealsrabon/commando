@@ -1,0 +1,85 @@
+import type { Tool } from "../../types";
+
+const ssh: Tool = {
+  id: "ssh",
+  name: "SSH",
+  binary: "ssh",
+  category: "Utility",
+  summary: "Connect to remote shells with passwords or looted identity keys.",
+  docsUrl: "https://man.openbsd.org/ssh",
+  fields: [
+    {
+      id: "host",
+      label: "Target host",
+      kind: "text",
+      hero: true,
+      positional: true,
+      contextKey: "RHOST",
+      required: true,
+      placeholder: "10.10.10.5",
+    },
+    {
+      id: "user",
+      label: "Username (-l)",
+      kind: "text",
+      group: "Auth",
+      contextKey: "USER",
+      valueFlag: "-l",
+      placeholder: "root",
+    },
+    {
+      id: "identity",
+      label: "Identity key (-i)",
+      kind: "text",
+      group: "Auth",
+      contextKey: "FILE",
+      valueFlag: "-i",
+      placeholder: "id_rsa",
+    },
+    {
+      id: "port",
+      label: "SSH port (-p)",
+      kind: "number",
+      group: "Connection",
+      valueFlag: "-p",
+      placeholder: "22",
+    },
+    {
+      id: "remoteCmd",
+      label: "Remote command",
+      kind: "text",
+      group: "Connection",
+      positional: true,
+      placeholder: "id",
+      help: "Optional single command to run instead of an interactive shell.",
+    },
+    {
+      id: "forcePty",
+      label: "Force PTY (-t)",
+      kind: "toggle",
+      group: "Behaviour",
+      onTokens: ["-t"],
+      help: "Useful for escaping restricted shells (e.g. ssh ... -t bash).",
+    },
+    {
+      id: "noHostCheck",
+      label: "Skip host key check",
+      kind: "toggle",
+      group: "Behaviour",
+      onTokens: ["-o", "StrictHostKeyChecking=no"],
+    },
+    {
+      id: "verbose",
+      label: "Verbose (-v)",
+      kind: "toggle",
+      group: "Behaviour",
+      onTokens: ["-v"],
+    },
+  ],
+  presets: [
+    { id: "key", label: "Key login", set: { noHostCheck: true } },
+    { id: "pty", label: "Force PTY (-t)", set: { forcePty: true, noHostCheck: true } },
+  ],
+};
+
+export default ssh;

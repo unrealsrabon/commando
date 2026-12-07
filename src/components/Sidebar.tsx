@@ -2,11 +2,11 @@
  * Left sidebar: a searchable, categorized index of everything Commando offers.
  *
  * Two sections — Tools (command builders) and Workstation (payloads, privesc,
- * cheat-sheets) — share one list style. Selecting an entry drives the right pane.
+ * cheat-sheets) — share one list style. Pinned items float to the top.
  */
 
-import { useMemo, useState } from "react";
-import { TOOLS } from "../catalog";
+import { useEffect, useMemo, useState } from "react";
+import { CATEGORY_ORDER, TOOLS } from "../catalog";
 import { WORKSTATION, WORKSTATION_CATEGORY_ORDER } from "../workstation";
 
 export interface Selection {
@@ -19,6 +19,20 @@ interface Entry {
   name: string;
   category: string;
   summary: string;
+  section: "tools" | "workstation";
+}
+
+const LS_PINNED = "commando.pinned.v1";
+
+function loadPinned(): string[] {
+  try {
+    const raw = localStorage.getItem(LS_PINNED);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 function groupByCategory(entries: Entry[], order: readonly string[]): [string, Entry[]][] {
@@ -41,10 +55,25 @@ export function Sidebar({
   onSelect: (s: Selection) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [pinned, setPinned] = useState<string[]>(loadPinned);
   const q = query.trim().toLowerCase();
 
-  const toolEntries = TOOLS as Entry[];
-  const wsEntries = WORKSTATION as Entry[];
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_PINNED, JSON.stringify(pinned));
+    } catch {
+      /* ignore */
+    }
+  }, [pinned]);
+
+  const toolEntries = useMemo<Entry[]>(
+    () => TOOLS.map((t) => ({ id: t.id, name: t.name, category: t.category, summary: t.summary, section: "tools" })),
+    [],
+  );
+  const wsEntries = useMemo<Entry[]>(
+    () => WORKSTATION.map((w) => ({ id: w.id, name: w.name, category: w.category, summary: w.summary, section: "workstation" })),
+    [],
+  );
 
   const filtered = useMemo(() => {
     if (!q) return { tools: toolEntries, ws: wsEntries };
@@ -55,8 +84,61 @@ export function Sidebar({
     return { tools: toolEntries.filter(match), ws: wsEntries.filter(match) };
   }, [q, toolEntries, wsEntries]);
 
-  const wsGroups = groupByCategory(filtered.ws, WORKSTATION_CATEGORY_ORDER);
+  const pinnedSet = useMemo(() => new Set(pinned), [pinned]);
+  const isPinnedKey = (e: Entry) => pinnedSet.has(`${e.section}:${e.id}`);
+
+  const pinnedEntries = useMemo(
+    () => [...filtered.tools, ...filtered.ws].filter((e) => pinnedSet.has(`${e.section}:${e.id}`)),
+    [filtered, pinnedSet],
+  );
+  const unpinnedTools = useMemo(
+    () => filtered.tools.filter((e) => !pinnedSet.has(`${e.section}:${e.id}`)),
+    [filtered.tools, pinnedSet],
+  );
+  const unpinnedWs = useMemo(
+    () => filtered.ws.filter((e) => !pinnedSet.has(`${e.section}:${e.id}`)),
+    [filtered.ws, pinnedSet],
+  );
+
+  const toolGroups = groupByCategory(unpinnedTools, CATEGORY_ORDER);
+  const wsGroups = groupByCategory(unpinnedWs, WORKSTATION_CATEGORY_ORDER);
   const empty = filtered.tools.length === 0 && filtered.ws.length === 0;
+
+  const togglePin = (e: React.MouseEvent, item: Entry) => {
+    e.stopPropagation();
+    const key = `${item.section}:${item.id}`;
+    setPinned((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  };
+
+  const renderItem = (item: Entry) => {
+    const active = selection.section === item.section && selection.id === item.id;
+    const isPinned = isPinnedKey(item);
+    return (
+      <div
+        key={`${item.section}-${item.id}`}
+        role="button"
+        tabIndex={0}
+        className={`sb-item ${active ? "active" : ""}`}
+        onClick={() => onSelect({ section: item.section, id: item.id })}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelect({ section: item.section, id: item.id });
+          }
+        }}
+      >
+        <div className="n">{item.name}</div>
+        <button
+          type="button"
+          className={`sb-pin ${isPinned ? "on" : ""}`}
+          title={isPinned ? "Unpin" : "Pin to top"}
+          onClick={(e) => togglePin(e, item)}
+        >
+          {isPinned ? "★" : "☆"}
+        </button>
+      </div>
+    );
+  };
 
   return (
     <div className="pane sidebar">
@@ -71,40 +153,32 @@ export function Sidebar({
       <div className="sb-list">
         {empty && <div className="sb-empty">Nothing matches “{query}”.</div>}
 
-        {filtered.tools.length > 0 && (
+        {pinnedEntries.length > 0 && (
+          <>
+            <div className="sb-section">Pinned</div>
+            {pinnedEntries.map(renderItem)}
+          </>
+        )}
+
+        {unpinnedTools.length > 0 && (
           <>
             <div className="sb-section">Tools</div>
-            {filtered.tools.map((item) => (
-              <button
-                key={item.id}
-                className={`sb-item ${
-                  selection.section === "tools" && selection.id === item.id ? "active" : ""
-                }`}
-                onClick={() => onSelect({ section: "tools", id: item.id })}
-              >
-                <div className="n">{item.name}</div>
-              </button>
+            {toolGroups.map(([cat, items]) => (
+              <div key={`t-${cat}`}>
+                <div className="sb-cat">{cat}</div>
+                {items.map(renderItem)}
+              </div>
             ))}
           </>
         )}
 
-        {filtered.ws.length > 0 && (
+        {unpinnedWs.length > 0 && (
           <>
             <div className="sb-section">Workstation</div>
             {wsGroups.map(([cat, items]) => (
               <div key={`w-${cat}`}>
                 <div className="sb-cat">{cat}</div>
-                {items.map((item) => (
-                  <button
-                    key={item.id}
-                    className={`sb-item ${
-                      selection.section === "workstation" && selection.id === item.id ? "active" : ""
-                    }`}
-                    onClick={() => onSelect({ section: "workstation", id: item.id })}
-                  >
-                    <div className="n">{item.name}</div>
-                  </button>
-                ))}
+                {items.map(renderItem)}
               </div>
             ))}
           </>

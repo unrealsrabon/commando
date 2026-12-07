@@ -29,14 +29,16 @@ interface Props {
   field: Field;
   value: FieldValue | undefined;
   onChange: (value: FieldValue) => void;
+  unlinked?: boolean;
+  onToggleUnlink?: () => void;
 }
 
-export function WordlistPicker({ field, value, onChange }: Props) {
+export function WordlistPicker({ field, value, onChange, unlinked, onToggleUnlink }: Props) {
   const { values: session, set: setSession } = useSession();
   const { client, status } = useConnection();
   const connected = status === "connected";
 
-  const bound = field.contextKey ? session[field.contextKey] ?? "" : undefined;
+  const bound = field.contextKey && !unlinked ? session[field.contextKey] ?? "" : undefined;
   const shown = value !== undefined && value !== "" ? String(value) : bound ?? "";
 
   const [open, setOpen] = useState(false);
@@ -53,7 +55,7 @@ export function WordlistPicker({ field, value, onChange }: Props) {
 
   const setBoth = (raw: string) => {
     onChange(raw);
-    if (field.contextKey) setSession(field.contextKey, raw);
+    if (field.contextKey && !unlinked) setSession(field.contextKey, raw);
   };
 
   const clearTimer = () => {
@@ -128,7 +130,16 @@ export function WordlistPicker({ field, value, onChange }: Props) {
     <div className="field wl" ref={wrapRef}>
       <div className="field-row">
         <span className="field-label">{field.label}</span>
-        {field.contextKey && <span className="bound">↔ {field.contextKey}</span>}
+        {field.contextKey && (
+          <button
+            type="button"
+            className={`bound ${unlinked ? "off" : ""}`}
+            title={unlinked ? "Unlinked from Context bar (click to re-link)" : "Linked to Context bar (click to unlink)"}
+            onClick={onToggleUnlink}
+          >
+            {unlinked ? `× ${field.contextKey}` : `↔ ${field.contextKey}`}
+          </button>
+        )}
       </div>
 
       <div className="wl-row">

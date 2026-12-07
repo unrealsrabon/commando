@@ -7,11 +7,10 @@ const curl: Tool = {
   category: "Utility",
   summary: "Craft and inspect HTTP requests from the command line.",
   docsUrl: "https://curl.se/docs/manpage.html",
-  install: "sudo apt install curl",
   fields: [
     {
       id: "method",
-      label: "Method (-X)",
+      label: "Method (-X / -I)",
       kind: "select",
       group: "Request",
       clearable: true,
@@ -21,6 +20,7 @@ const curl: Tool = {
         { id: "put", label: "PUT", tokens: ["-X", "PUT"] },
         { id: "delete", label: "DELETE", tokens: ["-X", "DELETE"] },
         { id: "patch", label: "PATCH", tokens: ["-X", "PATCH"] },
+        { id: "head", label: "HEAD (-I)", tokens: ["-I"] },
       ],
     },
     {
@@ -29,6 +29,7 @@ const curl: Tool = {
       kind: "text",
       group: "Request",
       valueFlag: "-d",
+      when: { method: ["", "post", "put", "delete", "patch"] },
       placeholder: "user=admin&pass=1234",
     },
     {
@@ -53,13 +54,6 @@ const curl: Tool = {
       kind: "toggle",
       group: "Output",
       onTokens: ["-i"],
-    },
-    {
-      id: "headOnly",
-      label: "Headers only (-I)",
-      kind: "toggle",
-      group: "Output",
-      onTokens: ["-I"],
     },
     {
       id: "verbose",
@@ -110,7 +104,7 @@ const curl: Tool = {
   ],
   presets: [
     { id: "verbose", label: "Verbose GET", set: { verbose: true, follow: true } },
-    { id: "head", label: "Headers only", set: { headOnly: true } },
+    { id: "head", label: "Headers only", set: { method: "head" } },
     { id: "post", label: "POST form", set: { method: "post", data: "user=admin&pass=1234" } },
   ],
 };

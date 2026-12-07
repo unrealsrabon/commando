@@ -62,6 +62,21 @@ export function TerminalView({ sessionId, active }: { sessionId: string; active:
     }
     client.resize(sessionId, term.cols, term.rows);
 
+    // Copy selected text on Ctrl+C / Cmd+C instead of sending SIGINT to a live shell.
+    term.attachCustomKeyEventHandler((e) => {
+      if (
+        e.type === "keydown" &&
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "c" &&
+        term.hasSelection()
+      ) {
+        void navigator.clipboard?.writeText(term.getSelection());
+        term.clearSelection();
+        return false;
+      }
+      return true;
+    });
+
     const dataSub = term.onData((d) => client.input(sessionId, d));
     const resizeSub = term.onResize(({ cols, rows }) =>
       client.resize(sessionId, cols, rows),

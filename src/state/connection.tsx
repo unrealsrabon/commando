@@ -62,6 +62,10 @@ export class AgentClient {
   private statusHandlers = new Set<StatusHandler>();
   private sessionsHandlers = new Set<SessionsHandler>();
   private wordlistsHandlers = new Set<WordlistsHandler>();
+  private anyExitHandlers = new Set<(session: string, code: number) => void>();
+  private readySessions = new Set<string>();
+  private pendingRuns = new Map<string, { cmd: string; timer: number }[]>();
+  private pendingCloses = new Set<string>();
 
 
   status: ConnStatus = "disconnected";
@@ -76,6 +80,12 @@ export class AgentClient {
   onSessions(cb: SessionsHandler): () => void {
     this.sessionsHandlers.add(cb);
     return () => this.sessionsHandlers.delete(cb);
+  }
+
+  /** Fires when any PTY session exits. */
+  onExit(cb: (session: string, code: number) => void): () => void {
+    this.anyExitHandlers.add(cb);
+    return () => this.anyExitHandlers.delete(cb);
   }
 
   /** Fires when the agent returns the result of a wordlist scan. */
@@ -118,20 +128,33 @@ export class AgentClient {
           this.setStatus("connected");
           break;
         case "sessions": {
-          const ids = Array.isArray(msg.ids) ? msg.ids.map((x) => String(x)) : [];
-          this.sessionsHandlers.forEach((cb) => cb(ids));
+          const rawIds = Array.isArray(msg.ids) ? msg.ids.map((x) => String(x)) : [];
+          // Flush any closes that happened while disconnected so closed tabs never resurrect.
+          const aliveIds: string[] = [];
+          for (const id of rawIds) {
+            if (this.pendingCloses.has(id)) {
+              this.send({ type: "close", session: id });
+            } else {
+              aliveIds.push(id);
+            }
+          }
+          this.pendingCloses.clear();
+          this.sessionsHandlers.forEach((cb) => cb(aliveIds));
           break;
         }
         case "stdout": {
           const session = String(msg.session ?? "");
           const data = typeof msg.data === "string" ? fromB64(msg.data) : "";
+          this.markSessionReady(session);
           this.outputs.get(session)?.forEach((cb) => cb(data));
           break;
         }
         case "exit": {
           const session = String(msg.session ?? "");
           const code = Number(msg.code ?? 0);
+          this.clearPending(session);
           this.exits.get(session)?.forEach((cb) => cb(code));
+          this.anyExitHandlers.forEach((cb) => cb(session, code));
           break;
         }
         case "wordlists": {
@@ -190,7 +213,28 @@ export class AgentClient {
     return this.status === "connected";
   }
 
+  private clearPending(session: string): void {
+    this.readySessions.delete(session);
+    const q = this.pendingRuns.get(session);
+    if (q) {
+      q.forEach((item) => window.clearTimeout(item.timer));
+      this.pendingRuns.delete(session);
+    }
+  }
+
+  private markSessionReady(session: string): void {
+    this.readySessions.add(session);
+    const q = this.pendingRuns.get(session);
+    if (!q || q.length === 0) return;
+    this.pendingRuns.delete(session);
+    q.forEach((item) => {
+      window.clearTimeout(item.timer);
+      window.setTimeout(() => this.run(session, item.cmd), 40);
+    });
+  }
+
   open(session: string): void {
+    this.clearPending(session);
     this.send({ type: "open", session });
   }
 
@@ -200,12 +244,18 @@ export class AgentClient {
    * stale content) then asks the agent to reopen — which replays the buffer.
    */
   reattach(session: string): void {
+    this.readySessions.add(session);
     this.resets.get(session)?.forEach((cb) => cb());
     this.send({ type: "open", session });
   }
 
   closeSession(session: string): void {
-    this.send({ type: "close", session });
+    this.clearPending(session);
+    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.status === "connected") {
+      this.send({ type: "close", session });
+    } else {
+      this.pendingCloses.add(session);
+    }
   }
 
   input(session: string, data: string): void {
@@ -215,6 +265,25 @@ export class AgentClient {
   /** Send a full command line (adds the trailing newline). */
   run(session: string, commandLine: string): void {
     this.input(session, commandLine + "\n");
+  }
+
+  /** Run a command once the newly-opened PTY emits its initial prompt (with a fallback timeout). */
+  runWhenReady(session: string, commandLine: string): void {
+    if (this.readySessions.has(session)) {
+      this.run(session, commandLine);
+      return;
+    }
+    const q = this.pendingRuns.get(session) ?? [];
+    const timer = window.setTimeout(() => {
+      const cur = this.pendingRuns.get(session);
+      if (!cur) return;
+      const idx = cur.findIndex((item) => item.timer === timer);
+      if (idx !== -1) cur.splice(idx, 1);
+      if (cur.length === 0) this.pendingRuns.delete(session);
+      this.run(session, commandLine);
+    }, 1200);
+    q.push({ cmd: commandLine, timer });
+    this.pendingRuns.set(session, q);
   }
 
   resize(session: string, cols: number, rows: number): void {

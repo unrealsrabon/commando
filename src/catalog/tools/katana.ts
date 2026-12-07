@@ -7,7 +7,6 @@ const katana: Tool = {
   category: "Web",
   summary: "Fast web crawler for endpoint and URL discovery.",
   docsUrl: "https://github.com/projectdiscovery/katana",
-  install: "go install github.com/projectdiscovery/katana/cmd/katana@latest",
   fields: [
     {
       id: "url",
@@ -41,7 +40,7 @@ const katana: Tool = {
       kind: "toggle",
       group: "Crawl",
       onTokens: ["-hl"],
-      help: "Use a headless browser for dynamic pages.",
+      help: "Use a headless browser for dynamic pages (requires Chrome/Chromium).",
     },
     {
       id: "concurrency",

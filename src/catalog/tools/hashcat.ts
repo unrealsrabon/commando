@@ -7,7 +7,6 @@ const hashcat: Tool = {
   category: "Passwords",
   summary: "GPU-accelerated offline password recovery.",
   docsUrl: "https://hashcat.net/wiki/",
-  install: "sudo apt install hashcat",
   fields: [
     {
       id: "mode",
@@ -32,6 +31,7 @@ const hashcat: Tool = {
       kind: "select",
       group: "Attack",
       defaultOption: "straight",
+      when: { showCracked: false },
       options: [
         { id: "straight", label: "Straight (wordlist)", tokens: ["-a", "0"] },
         { id: "combo", label: "Combination", tokens: ["-a", "1"] },
@@ -44,6 +44,7 @@ const hashcat: Tool = {
       kind: "text",
       group: "Attack",
       valueFlag: "-r",
+      when: { showCracked: false, attack: "straight" },
       placeholder: "/usr/share/hashcat/rules/best64.rule",
     },
     {
@@ -78,11 +79,32 @@ const hashcat: Tool = {
     },
     {
       id: "wordlist",
-      label: "Wordlist / mask",
+      label: "Wordlist",
       kind: "text",
       positional: true,
+      required: true,
       contextKey: "WORDLIST",
+      when: { showCracked: false, attack: ["straight", "combo"] },
       placeholder: "/usr/share/wordlists/rockyou.txt",
+    },
+    {
+      id: "wordlist2",
+      label: "Second wordlist",
+      kind: "text",
+      positional: true,
+      required: true,
+      when: { showCracked: false, attack: "combo" },
+      placeholder: "words2.txt",
+    },
+    {
+      id: "mask",
+      label: "Mask",
+      kind: "text",
+      positional: true,
+      required: true,
+      when: { showCracked: false, attack: "brute" },
+      placeholder: "?a?a?a?a?a?a",
+      help: "Hashcat mask pattern (e.g. ?l?l?l?l?d?d).",
     },
   ],
 };

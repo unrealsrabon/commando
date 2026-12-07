@@ -7,7 +7,6 @@ const secretfinder: Tool = {
   category: "Web",
   summary: "Discover API keys, tokens and secrets inside JavaScript files.",
   docsUrl: "https://github.com/m4ll0k/SecretFinder",
-  install: "python3 SecretFinder.py  (or alias `secretfinder`)",
   fields: [
     {
       id: "input",

@@ -27,7 +27,19 @@ export function resolveTemplate(
   value: string,
   session: SessionValues,
 ): string {
-  return template.replace(TOKEN, (whole, name: string) => {
+  let effectiveTemplate = template;
+  // Avoid double scheme (http://https://...) when user already supplied a URL scheme.
+  if (effectiveTemplate.startsWith("http://{value}") && /^https?:\/\//i.test(value)) {
+    effectiveTemplate = effectiveTemplate.slice("http://".length);
+  }
+  // Avoid duplicating /FUZZ when user already placed FUZZ in the URL (e.g. ?id=FUZZ).
+  if (effectiveTemplate.endsWith("/FUZZ") && value.includes("FUZZ")) {
+    effectiveTemplate = effectiveTemplate.slice(0, -"/FUZZ".length);
+  } else if (effectiveTemplate === "{value}/FUZZ" && value.endsWith("/")) {
+    effectiveTemplate = "{value}FUZZ";
+  }
+
+  return effectiveTemplate.replace(TOKEN, (whole, name: string) => {
     if (name === "value") return value;
     const key = name as SessionKey;
     const fromSession = session[key];
