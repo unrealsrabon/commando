@@ -212,5 +212,4 @@ const pivoting: WorkstationItem = {
   ],
 };
 
-export const CHEATSHEETS: WorkstationItem[] = [ttyUpgrade, fileTransfer, enumeration, pivoting];
 export const CHEATSHEETS: WorkstationItem[] = [ttyUpgrade, fileTransfer, enumeration, lootHunting, pivoting];
